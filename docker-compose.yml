@@ -1,0 +1,16 @@
+services:
+  blockchain:
+    image: node:18-alpine
+    working_dir: /app
+    volumes:
+      - ./:/app
+    command: sh -c "npm install && npx hardhat node --hostname 0.0.0.0"
+    ports:
+      - "8545:8545"
+
+  deployer:
+    build: .
+    depends_on:
+      - blockchain
+    volumes:
+      - ./:/app

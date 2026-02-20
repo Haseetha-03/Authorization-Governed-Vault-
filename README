@@ -1,0 +1,242 @@
+Authorization-Governed Secure Vault
+Overview
+
+This project implements a secure, authorization-governed vault system composed of two independent smart contracts:
+
+SecureVault – holds and transfers funds
+
+AuthorizationManager – validates withdrawal permissions
+
+The vault does not perform signature verification itself.
+All withdrawal permission logic is delegated to the AuthorizationManager contract.
+
+This separation enforces clean trust boundaries and prevents tightly coupled logic.
+
+Architecture Design
+SecureVault Responsibilities
+
+Accept native ETH deposits
+
+Request withdrawal authorization validation
+
+Update internal state before transferring funds
+
+Emit deposit and withdrawal events
+
+Never verify signatures directly
+
+AuthorizationManager Responsibilities
+
+Validate off-chain generated authorizations
+
+Ensure authorizations are used exactly once
+
+Bind permissions to:
+
+Specific vault address
+
+Specific chain ID
+
+Specific recipient
+
+Specific withdrawal amount
+
+Unique authorization identifier
+
+Emit authorization consumption events
+
+This design prevents replay, duplication, and cross-contract misuse.
+
+Authorization Design
+
+Each withdrawal requires a deterministic authorization constructed off-chain.
+
+The signed message binds:
+
+vault address
+
+chainId
+
+recipient
+
+amount
+
+unique nonce / authId
+
+The contract reconstructs the message hash and verifies the signature using ECDSA.
+
+Replay protection is enforced using:
+
+mapping(bytes32 => bool) public usedAuthorizations;
+
+Once consumed:
+
+Authorization is permanently marked
+
+Cannot be reused
+
+Further attempts revert deterministically
+
+Security Properties
+1. Separation of Concerns
+
+Vault never verifies signatures directly.
+
+2. Replay Protection
+
+Each authorization can only be used once.
+
+3. Strict Context Binding
+
+Authorization is tied to:
+
+Specific vault instance
+
+Specific network
+
+Specific recipient
+
+Specific amount
+
+4. State-First Updates
+
+Critical state changes occur before transferring ETH.
+
+Prevents reentrancy-based duplication.
+
+5. Deterministic Reverts
+
+Invalid authorizations always revert.
+No silent failures.
+
+6. Initialization Protection
+
+Initialization logic cannot be executed more than once.
+
+Deployment
+Requirements
+
+Docker
+
+Docker Compose
+
+Run the System
+
+From project root:
+
+docker compose up --build
+
+This will:
+
+Start local Hardhat blockchain
+
+Compile contracts
+
+Deploy AuthorizationManager
+
+Deploy SecureVault
+
+Initialize vault
+
+Save deployment info in:
+
+deployments/addresses.json
+Example Deployment Output
+{
+  "network": "localhost",
+  "chainId": "31337",
+  "authorizationManager": "0x...",
+  "vault": "0x..."
+}
+Manual Interaction Flow
+
+Deposit ETH into SecureVault
+
+Generate authorization off-chain
+
+Call withdraw() with:
+
+recipient
+
+amount
+
+authorization parameters
+
+AuthorizationManager validates and marks as consumed
+
+Vault updates state
+
+ETH is transferred
+
+Events emitted
+
+Events
+
+SecureVault:
+
+Deposit(address sender, uint256 amount)
+
+Withdrawal(address recipient, uint256 amount)
+
+AuthorizationManager:
+
+AuthorizationConsumed(bytes32 authId)
+
+Design Trade-offs
+
+Centralized signer authority assumed for authorization issuance
+
+Off-chain coordination required for permission generation
+
+Simplicity prioritized over multi-signer complexity
+
+Known Limitations
+
+No rate limiting
+
+No multi-signature validation
+
+Single authority signer model
+
+Why This Design?
+
+This architecture reflects real-world DeFi protocol patterns:
+
+Split validation and custody
+
+Minimize trust surface
+
+Avoid duplicated state transitions
+
+Preserve invariants under adversarial conditions
+
+The system remains deterministic even under unexpected call ordering.
+
+How Replay Protection Works
+
+Authorization ID is computed from tightly scoped parameters.
+Before approval:
+
+require(!usedAuthorizations[authId], "Authorization already used");
+
+After validation:
+
+usedAuthorizations[authId] = true;
+
+This ensures exactly one state transition per authorization.
+
+Conclusion
+
+This implementation demonstrates:
+
+Secure multi-contract architecture
+
+Deterministic state transitions
+
+Replay-safe authorization flow
+
+Proper Dockerized reproducibility
+
+Clean separation of security boundaries
+
+The system is fully deployable locally via docker-compose and behaves deterministically under adversarial execution patterns.

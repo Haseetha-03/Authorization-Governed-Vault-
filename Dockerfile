@@ -1,0 +1,14 @@
+FROM node:18-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache wget
+
+COPY package.json package-lock.json ./
+RUN npm install
+
+COPY . .
+
+RUN chmod +x ./docker/entrypoint.sh
+
+CMD ["sh", "./docker/entrypoint.sh"]
